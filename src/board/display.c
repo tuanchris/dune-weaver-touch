@@ -19,7 +19,11 @@ static const char *TAG = "display";
 // and did NOT stop the drift, while costing 41 KB internal free and halving the
 // largest contiguous block (119,723/63,488 -> 78,675/34,816). Reverted: the
 // pixel-clock ceiling is not bounce-buffer slack. See board.h BOARD_LCD_PCLK_HZ.
+#ifdef BOARD_LCD_BOUNCE_LINES
+#define BOUNCE_BUFFER_LINES BOARD_LCD_BOUNCE_LINES
+#else
 #define BOUNCE_BUFFER_LINES 10
+#endif
 
 static lv_display_t *s_disp;
 
@@ -115,6 +119,9 @@ esp_err_t display_init(void)
             .vsync_front_porch = BOARD_LCD_VSYNC_FRONT_PORCH,
             .vsync_pulse_width = BOARD_LCD_VSYNC_PULSE_WIDTH,
             .flags.pclk_active_neg = 1,
+#if defined(BOARD_LCD_PCLK_IDLE_HIGH)
+            .flags.pclk_idle_high = 1,
+#endif
         },
         .data_width = 16,
         .bits_per_pixel = 16,

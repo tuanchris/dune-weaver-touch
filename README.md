@@ -115,3 +115,18 @@ you cannot comply with GPL-3.0 requirements, a commercial license is available.
 Contact: hello@duneweaver.com
 
 See the [LICENSE](LICENSE) file for full details.
+
+## Elecrow CrowPanel Advanced 5" ESP32-P4 (DHE04005D)
+
+A different chip (ESP32-P4 + ESP32-C6 radio), so it builds with plain ESP-IDF
+(v5.5.x), not PlatformIO. The P4 target selects the board by itself
+(`src/CMakeLists.txt`), and uses its own sdkconfig defaults:
+
+    idf.py -B build-p4 -DSDKCONFIG=build-p4/sdkconfig \
+           -DSDKCONFIG_DEFAULTS=sdkconfig.defaults.crowpanel-p4-5 \
+           set-target esp32p4 build
+
+Board file: `src/board/board_crowpanel_p4_5.c` (STC8 at 0x2F for backlight
+and touch reset, I2C 45/46, GT911 INT 42). TF card is SDMMC slot 0, 1-bit
+(CLK 43, CMD 44, D0 39). Wi-Fi goes through ESP-Hosted over SDIO to the
+on-board C6 (pins 49-54, reset 20) -- the stock C6 firmware is used as is.

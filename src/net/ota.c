@@ -37,6 +37,12 @@
 // board left release_spec.BOARDS in v0.1.6-rc2, so firmware.bin below is no
 // longer published and a 5B can no longer update itself.
 #define GH_IMAGE_FMT "https://raw.githubusercontent.com/tuanchris/dune-weaver-touch/main/releases/%s/firmware-crowpanel-adv-5.bin"
+#elif defined(BOARD_CROWPANEL_P4_5)
+// CrowPanel Advanced 5" ESP32-P4: a different CHIP as well as a different
+// board. No upstream release carries this image, so the check 404s and fails
+// safe; a pushed image (POST /updatefw) of the wrong target is refused by
+// esp_ota's chip-id check anyway.
+#define GH_IMAGE_FMT "https://raw.githubusercontent.com/tuanchris/dune-weaver-touch/main/releases/%s/firmware-crowpanel-p4-5.bin"
 #elif defined(BOARD_CROWPANEL_7)
 // Same rule for the original CrowPanel 7.0: its own board, its own image --
 // and a 4 MB flash on top, so a 16 MB image header asserts in flash init. No

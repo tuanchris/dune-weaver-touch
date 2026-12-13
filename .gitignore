@@ -22,3 +22,4 @@ release/
 sdkconfig.waveshare-7*
 sdkconfig.crowpanel-adv-5*
 sdkconfig.crowpanel-7*
+build-p4/

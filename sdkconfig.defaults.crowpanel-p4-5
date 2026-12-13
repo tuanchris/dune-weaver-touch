@@ -1,0 +1,107 @@
+# Elecrow CrowPanel Advanced 5" ESP32-P4 (DHE04005D) -- idf.py build only.
+# Used INSTEAD of sdkconfig.defaults (which pins esp32s3):
+#
+#   idf.py -B build-p4 -DSDKCONFIG=build-p4/sdkconfig \
+#          -DSDKCONFIG_DEFAULTS=sdkconfig.defaults.crowpanel-p4-5 \
+#          set-target esp32p4 build
+#
+# P4-specific values are Elecrow's (factory_sourcecode/V1.0 and the IDF
+# lessons' sdkconfig); the rest mirrors sdkconfig.defaults line for line.
+
+CONFIG_IDF_TARGET="esp32p4"
+# Elecrow's boards ship pre-v3 P4 silicon (rev 1.x); the v3 selection builds an
+# image the chip refuses to boot.
+CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+CONFIG_ESP32P4_REV_MIN_100=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_360=y
+
+# Flash: 16 MB external, QIO 80 MHz
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# PSRAM: 32 MB in-package, hex mode, 200 MHz
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_HEX=y
+CONFIG_SPIRAM_SPEED_200M=y
+CONFIG_SPIRAM_USE_MALLOC=y
+# Same as the S3: every plain malloc (LVGL objects, lwIP, mDNS) prefers PSRAM.
+# A 16 KB always-internal threshold (Elecrow's value) let LVGL's small
+# objects drain internal RAM to ~5 KB once the UI was up -> sockets/mDNS
+# failed and the table showed "connection lost".
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0
+CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=65536
+# Elecrow's L2 split: 128 KB / 64 B lines (more L2MEM left as internal RAM).
+CONFIG_CACHE_L2_CACHE_128KB=y
+CONFIG_CACHE_L2_CACHE_LINE_64B=y
+CONFIG_SPIRAM_XIP_FROM_PSRAM=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+# NOT IRAM-safe on the P4 (unlike the S3 defaults): esp_lvgl_port's RGB
+# callbacks aren't IRAM-resident, and the IRAM-safe path aborts at
+# esp_lcd_rgb_panel_register_event_callbacks / gdma_register_tx_event_callbacks.
+# Cost: the RGB ISR is masked during flash writes (a dropped frame on a
+# settings save), not a crash.
+# CONFIG_LCD_RGB_ISR_IRAM_SAFE is not set
+# CONFIG_GDMA_ISR_IRAM_SAFE is not set
+
+# Console: UART0 (the board's CH340 USB-C), USB-Serial-JTAG as secondary --
+# Elecrow's setting.
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y
+
+CONFIG_FREERTOS_HZ=1000
+CONFIG_FATFS_LFN_HEAP=y
+CONFIG_FREERTOS_WATCHPOINT_END_OF_STACK=y
+
+# ---- ESP-Hosted: ESP32-C6 co-processor on SDIO slot 1 (Elecrow's pins) ----
+CONFIG_ESP_HOSTED_ENABLED=y
+CONFIG_ESP_HOSTED_CP_TARGET_ESP32C6=y
+CONFIG_ESP_HOSTED_P4_DEV_BOARD_NONE=y
+CONFIG_ESP_HOSTED_SDIO_HOST_INTERFACE=y
+CONFIG_ESP_HOSTED_SDIO_SLOT_1=y
+CONFIG_ESP_HOSTED_SDIO_4_BIT_BUS=y
+CONFIG_ESP_HOSTED_SDIO_CLOCK_FREQ_KHZ=40000
+CONFIG_ESP_HOSTED_SDIO_RESET_ACTIVE_HIGH=y
+# The settable symbols are the PRIV_*_SLOT_1 ones; the plain *_PIN_* values are
+# derived from them. Left at ESP-Hosted's defaults they land on GPIO14..19 --
+# the RGB data bus on this board -- so these lines are load-bearing.
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_CMD_SLOT_1=54
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_CLK_SLOT_1=53
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_D0_SLOT_1=52
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_D1_4BIT_BUS_SLOT_1=51
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_D2_4BIT_BUS_SLOT_1=50
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_D3_4BIT_BUS_SLOT_1=49
+CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE=20
+CONFIG_ESP_HOSTED_GPIO_SLAVE_RESET_SLAVE=20
+CONFIG_ESP_HOSTED_SLAVE_RESET_ON_EVERY_HOST_BOOTUP=y
+CONFIG_ESP_HOSTED_TRANSPORT_RESTART_ON_FAILURE=y
+CONFIG_ESP_WIFI_REMOTE_ENABLED=y
+CONFIG_SLAVE_IDF_TARGET_ESP32C6=y
+# Halves ESP-Hosted's DMA mempool (pre-scheduler internal RAM; see above).
+# 20/20 left too little for the FreeRTOS idle/timer stacks -> boot assert.
+CONFIG_ESP_HOSTED_SDIO_TX_Q_SIZE=10
+CONFIG_ESP_HOSTED_SDIO_RX_Q_SIZE=10
+
+# ---- LVGL 9 (identical to sdkconfig.defaults) ----
+CONFIG_LV_CONF_SKIP=y
+CONFIG_LV_COLOR_DEPTH_16=y
+CONFIG_LV_USE_CLIB_MALLOC=y
+CONFIG_LV_USE_CLIB_STRING=y
+CONFIG_LV_USE_CLIB_SPRINTF=y
+CONFIG_LV_FONT_MONTSERRAT_14=y
+CONFIG_LV_FONT_MONTSERRAT_16=y
+CONFIG_LV_FONT_MONTSERRAT_18=y
+CONFIG_LV_FONT_MONTSERRAT_20=y
+CONFIG_LV_FONT_MONTSERRAT_22=y
+CONFIG_LV_FONT_MONTSERRAT_24=y
+CONFIG_LV_FONT_MONTSERRAT_26=y
+CONFIG_LV_FONT_MONTSERRAT_36=y
+CONFIG_LV_FONT_MONTSERRAT_28=y
+CONFIG_LV_FONT_MONTSERRAT_32=y
+CONFIG_LV_FONT_MONTSERRAT_40=y
+CONFIG_LV_FONT_MONTSERRAT_48=y
+
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
