@@ -93,6 +93,26 @@ manifest route on the table so a playlist list costs one request instead of
 `1 + N`. `docs/PORTING_NOTES.md` is the protocol/UX contract; `STATE.md` has
 the current validation state and backlog.
 
+## Elecrow CrowPanel Advanced 5" ESP32-P4 (DHE04005D)
+
+A different chip (ESP32-P4 + ESP32-C6 radio), so it builds with plain ESP-IDF,
+not PlatformIO. Needs ESP-IDF **v5.5.5 or newer** (tested on v5.5.6): current
+esp_lvgl_port uses a DPI-panel callback field that only exists from 5.5.5.
+The P4 target selects the board by itself (`src/CMakeLists.txt`) and uses its
+own sdkconfig defaults:
+
+    idf.py -B build-p4 -DSDKCONFIG=build-p4/sdkconfig \
+           -DSDKCONFIG_DEFAULTS=sdkconfig.defaults.crowpanel-p4-5 \
+           set-target esp32p4 build
+
+Board file: `src/board/board_crowpanel_p4_5.c` (STC8 at 0x2F for backlight
+and touch reset, I2C 45/46, GT911 INT 42). TF card is SDMMC slot 0, 1-bit
+(CLK 43, CMD 44, D0 39). Wi-Fi goes through ESP-Hosted over SDIO to the
+on-board C6 (pins 49-54, reset 20) -- the stock C6 firmware is used as is.
+
+No GitHub update check on this board yet (no release carries a P4 image);
+update it with push OTA (POST /updatefw) or USB.
+
 ## License
 
 Dune Weaver Touch is available under a **dual license**, the same terms as the

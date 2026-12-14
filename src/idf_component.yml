@@ -5,3 +5,14 @@ dependencies:
   espressif/esp_lvgl_port: "^2.4.0"
   espressif/esp_lcd_touch_gt911: "^1.1.0"
   espressif/mdns: "^1.4.0"
+  # ESP32-P4 only (CrowPanel Advanced 5" P4): the P4 has no radio; Wi-Fi is
+  # an ESP32-C6 over SDIO running ESP-Hosted, and esp_wifi_remote maps the
+  # plain esp_wifi_* API onto it. Same pair Elecrow's own P4 examples use.
+  espressif/esp_hosted:
+    version: "==2.12.12"  # tested against the stock C6 firmware; do not float
+    rules:
+      - if: "target in [esp32p4]"
+  espressif/esp_wifi_remote:
+    version: "==0.16.3"
+    rules:
+      - if: "target in [esp32p4]"

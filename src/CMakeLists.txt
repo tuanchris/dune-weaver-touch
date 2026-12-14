@@ -4,6 +4,7 @@ idf_component_register(
         "board/board.c"
         "board/board_crowpanel5.c"
         "board/board_crowpanel7.c"
+        "board/board_crowpanel_p4_5.c"
         "board/display.c"
         "board/sdcard.c"
         "net/settings.c"
@@ -52,4 +53,23 @@ idf_component_register(
         fatfs
         sdmmc
         esp_driver_sdspi
+        esp_driver_sdmmc
+        esp_driver_gpio
+        esp_driver_ledc
+        esp_driver_i2c
+        esp_hw_support
 )
+
+# idf.py builds (no PlatformIO build_flags): the ESP32-P4 target IS the
+# CrowPanel Advanced 5" P4 -- it is the only P4 board this tree supports.
+# PlatformIO envs keep passing their own -DBOARD_* flags and are unaffected.
+if(CONFIG_IDF_TARGET_ESP32P4)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE
+        BOARD_CROWPANEL_P4_5
+        BOARD_PANEL_800X480
+        LV_LVGL_H_INCLUDE_SIMPLE)
+    # wifi.c's strncpy into wifi_config_t is deliberate (a 32-char SSID has no
+    # NUL); esp_wifi_remote's copy of that struct drops the nonstring
+    # attribute the native one carries, so GCC flags it. Warn, don't fail.
+    target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error=stringop-truncation)
+endif()

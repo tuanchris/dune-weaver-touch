@@ -16,17 +16,62 @@
 #include "esp_log.h"
 #include "esp_vfs_fat.h"
 #include "sdmmc_cmd.h"
+#if defined(BOARD_SD_SDMMC)
+#include "driver/sdmmc_host.h"
+#endif
 
 static const char *TAG = "sdcard";
 
+#if !defined(BOARD_SD_SDMMC)
 #define SD_SPI_HOST SPI2_HOST
 #define SD_GPIO_MOSI BOARD_SD_GPIO_MOSI
 #define SD_GPIO_SCK BOARD_SD_GPIO_SCK
 #define SD_GPIO_MISO BOARD_SD_GPIO_MISO
+#endif
 
 static sdmmc_card_t *s_card;
+#if !defined(BOARD_SD_SDMMC)
 static bool s_bus_ready;
+#endif
 
+#if defined(BOARD_SD_SDMMC)
+// SDMMC host (CrowPanel Advanced 5" P4): slot 0 on the P4's IOMUX pins, 1-bit,
+// as Elecrow's Lesson08 wires it. Same 20 MHz ceiling and the same "a bad
+// card is the user's to fix" policy as the SPI path below.
+esp_err_t sdcard_mount(void)
+{
+    if (s_card != NULL) {
+        return ESP_OK;
+    }
+
+    sdmmc_host_t host = SDMMC_HOST_DEFAULT();
+    host.slot = SDMMC_HOST_SLOT_0;
+    host.max_freq_khz = SDMMC_FREQ_DEFAULT;
+
+    sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
+    slot.clk = BOARD_SD_GPIO_CLK;
+    slot.cmd = BOARD_SD_GPIO_CMD;
+    slot.d0 = BOARD_SD_GPIO_D0;
+    slot.width = 1;
+    slot.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
+
+    const esp_vfs_fat_sdmmc_mount_config_t mount_cfg = {
+        .format_if_mount_failed = false,
+        .max_files = 4,
+        .allocation_unit_size = 16 * 1024,
+    };
+
+    esp_err_t err = esp_vfs_fat_sdmmc_mount(SDCARD_MOUNT, &host, &slot, &mount_cfg, &s_card);
+    if (err != ESP_OK) {
+        s_card = NULL;
+        ESP_LOGW(TAG, "no TF card mounted (%s)", esp_err_to_name(err));
+        return err;
+    }
+    ESP_LOGI(TAG, "TF card mounted at %s: %llu MB", SDCARD_MOUNT,
+             ((uint64_t)s_card->csd.capacity * s_card->csd.sector_size) / (1024 * 1024));
+    return ESP_OK;
+}
+#else
 esp_err_t sdcard_mount(void)
 {
     if (s_card != NULL) {
@@ -94,6 +139,7 @@ esp_err_t sdcard_mount(void)
              ((uint64_t)s_card->csd.capacity * s_card->csd.sector_size) / (1024 * 1024));
     return ESP_OK;
 }
+#endif  // BOARD_SD_SDMMC
 
 bool sdcard_mounted(void)
 {

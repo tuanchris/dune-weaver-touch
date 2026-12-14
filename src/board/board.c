@@ -1,6 +1,6 @@
 #include "board.h"
 
-#if !defined(BOARD_CROWPANEL_ADV_5) && !defined(BOARD_CROWPANEL_7)
+#if !defined(BOARD_CROWPANEL_ADV_5) && !defined(BOARD_CROWPANEL_7) && !defined(BOARD_CROWPANEL_P4_5)
 // The Elecrow boards have their own files: board_crowpanel5.c, board_crowpanel7.c
 
 #include "driver/gpio.h"

@@ -51,6 +51,37 @@
 #define BOARD_LCD_VSYNC_FRONT_PORCH 8
 #define BOARD_LCD_VSYNC_PULSE_WIDTH 4
 
+#elif defined(BOARD_CROWPANEL_P4_5)
+
+// ---- Elecrow CrowPanel Advanced 5" ESP32-P4 (DHE04005D): 5" 800x480 -------
+// NOT the S3 "Advance 5.0" above: an ESP32-P4NRW32 (dual RISC-V, 32 MB
+// in-package PSRAM) driving the same class of 800x480 parallel-RGB IPS glass,
+// with an ESP32-C6 as its only radio (ESP-Hosted over SDIO). From Elecrow's
+// own P4 sources (-CrowPanel-Advanced-5inch-ESP32-P4-HMI-AI-Display-800x480-
+// IPS-Touch-Screen: Arduino board_config.h and the IDF lessons), not inferred:
+// 18 MHz, HPW/HBP/HFP 4/8/8, VPW/VBP/VFP 4/16/16, falling-edge latch, PCLK
+// idle high. 820 x 516 = 423,120 clocks/frame -> ~42.5 Hz, beat ~21 Hz, clear
+// of the 8-15 Hz flicker band. (Elecrow's factory demo runs 25 MHz; the
+// lessons settled on 18 -- the lessons' value is used.)
+//
+// Pixels are square (5" 800x480 = 0.135 mm both axes), so NO
+// BOARD_WAVESHARE_7.
+#define BOARD_LCD_H_RES 800
+#define BOARD_LCD_V_RES 480
+#define BOARD_LCD_PCLK_HZ (18 * 1000 * 1000)
+#define BOARD_LCD_HSYNC_BACK_PORCH 8
+#define BOARD_LCD_HSYNC_FRONT_PORCH 8
+#define BOARD_LCD_HSYNC_PULSE_WIDTH 4
+#define BOARD_LCD_VSYNC_BACK_PORCH 16
+#define BOARD_LCD_VSYNC_FRONT_PORCH 16
+#define BOARD_LCD_VSYNC_PULSE_WIDTH 4
+#define BOARD_LCD_PCLK_IDLE_HIGH 1
+// No bounce buffers: the P4's RGB DMA (AXI-GDMA) reads the PSRAM framebuffer
+// directly. Bounce buffers here are refilled by an ISR that can't be
+// IRAM-safe on this build, and late refills showed as intermittent
+// horizontal lines on hardware.
+#define BOARD_LCD_BOUNCE_LINES 0
+
 #elif defined(BOARD_CROWPANEL_7)
 
 // ---- Elecrow CrowPanel 7.0-HMI (original series): 7" 800x480 ---------------
@@ -184,6 +215,55 @@
 #define BOARD_SD_GPIO_MISO 4
 #define BOARD_SD_GPIO_SCK 5
 #define BOARD_SD_GPIO_MOSI 6
+
+#elif defined(BOARD_CROWPANEL_P4_5)
+
+// ---- Elecrow CrowPanel Advanced 5" ESP32-P4 GPIO map -----------------------
+// Elecrow's RGB_PIN_NUM_DATA0..15 (B0..B4, G0..G5, R0..R4), 1:1 into esp_lcd.
+#define BOARD_LCD_GPIO_VSYNC 41
+#define BOARD_LCD_GPIO_HSYNC 40
+#define BOARD_LCD_GPIO_DE 2
+#define BOARD_LCD_GPIO_PCLK 3
+#define BOARD_LCD_GPIO_DATA0 8
+#define BOARD_LCD_GPIO_DATA1 7
+#define BOARD_LCD_GPIO_DATA2 6
+#define BOARD_LCD_GPIO_DATA3 5
+#define BOARD_LCD_GPIO_DATA4 4
+#define BOARD_LCD_GPIO_DATA5 14
+#define BOARD_LCD_GPIO_DATA6 13
+#define BOARD_LCD_GPIO_DATA7 12
+#define BOARD_LCD_GPIO_DATA8 11
+#define BOARD_LCD_GPIO_DATA9 10
+#define BOARD_LCD_GPIO_DATA10 9
+#define BOARD_LCD_GPIO_DATA11 19
+#define BOARD_LCD_GPIO_DATA12 18
+#define BOARD_LCD_GPIO_DATA13 17
+#define BOARD_LCD_GPIO_DATA14 16
+#define BOARD_LCD_GPIO_DATA15 15
+
+// I2C: GT911 touch + the STC8H1K28 housekeeping MCU (backlight PWM, touch
+// reset, amp enable) at 0x2F.
+#define BOARD_I2C_GPIO_SDA 45
+#define BOARD_I2C_GPIO_SCL 46
+// GT911 INT is a real GPIO (held low through the reset -> address 0x5D).
+// RST goes through the STC8 (STC8_GPIO_OUT_TP_RST); Elecrow's examples also
+// name GPIO36 as TP_RST, so board_init drives both -- whichever is wired wins.
+#define BOARD_GPIO_TP_IRQ 42
+#define BOARD_GPIO_TP_RST_ALT 36
+// Probe 0x5D then 0x14 regardless: the latch is best-effort with RST behind
+// an MCU, and display.c already knows how to look for the backup address.
+#define BOARD_TOUCH_ADDR_PROBE 1
+
+// TF card: SDMMC slot 0 (P4 IOMUX pins), 1-bit, exactly Elecrow's Lesson08.
+// No SPI here -- sdcard.c takes the SDMMC branch for this board.
+#define BOARD_SD_SDMMC 1
+#define BOARD_SD_GPIO_CLK 43
+#define BOARD_SD_GPIO_CMD 44
+#define BOARD_SD_GPIO_D0 39
+// The P4's SD/IO domain on 39..48 (SD slot 0, I2C, TP_INT) is fed by on-chip
+// LDO channel 4; Elecrow's factory firmware sets it to 3.3 V at boot.
+#define BOARD_LDO_IO_CHAN 4
+#define BOARD_LDO_IO_MV 3300
 
 #elif defined(BOARD_CROWPANEL_7)
 

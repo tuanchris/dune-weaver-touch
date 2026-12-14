@@ -37,6 +37,12 @@
 // board left release_spec.BOARDS in v0.1.6-rc2, so firmware.bin below is no
 // longer published and a 5B can no longer update itself.
 #define GH_IMAGE_FMT "https://raw.githubusercontent.com/tuanchris/dune-weaver-touch/main/releases/%s/firmware-crowpanel-adv-5.bin"
+#elif defined(BOARD_CROWPANEL_P4_5)
+// CrowPanel Advanced 5" ESP32-P4: no release carries a P4 image yet, and the
+// check compares tags only -- every new release would show "update
+// available" and then 404 on Install. So the GitHub pull is compiled out
+// (OTA_NO_GITHUB below); push OTA (POST /updatefw) is unaffected.
+#define OTA_NO_GITHUB 1
 #elif defined(BOARD_CROWPANEL_7)
 // Same rule for the original CrowPanel 7.0: its own board, its own image --
 // and a 4 MB flash on top, so a 16 MB image header asserts in flash init. No
@@ -578,6 +584,7 @@ static void set_state(ota_state_t st, const char *err)
 
 // "v0.1.2" vs "0.1.1" -> compares 0.1.2 to 0.1.1. Numeric per component, so
 // 0.1.10 sorts above 0.1.9 (a strcmp would get that backwards).
+#if !defined(OTA_NO_GITHUB)
 static int version_cmp(const char *a, const char *b)
 {
     if (*a == 'v' || *a == 'V') {
@@ -757,8 +764,13 @@ static void update_job(void *arg)
     schedule_reboot();
 }
 
+#endif  // !OTA_NO_GITHUB
+
 void ota_check_async(void)
 {
+#if defined(OTA_NO_GITHUB)
+    set_state(OTA_ERROR, "No release for this board yet - use push update");
+#else
     if (s_pull_busy || s_pull_state == OTA_DOWNLOADING) {
         return;
     }
@@ -767,10 +779,12 @@ void ota_check_async(void)
         s_pull_busy = false;
         set_state(OTA_ERROR, "Busy, try again");
     }
+#endif
 }
 
 void ota_update_async(void)
 {
+#if !defined(OTA_NO_GITHUB)
     if (s_pull_busy || s_pull_state != OTA_AVAILABLE || s_latest[0] == '\0') {
         return;
     }
@@ -779,6 +793,7 @@ void ota_update_async(void)
         s_pull_busy = false;
         set_state(OTA_ERROR, "Busy, try again");
     }
+#endif
 }
 
 void ota_mark_valid(void)
