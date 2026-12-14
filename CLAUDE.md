@@ -324,6 +324,65 @@ card, sleep dimming.
   headroom on the 16 MB boards. Watch `Flash:` in the build output on this env:
   outgrowing a slot on 4 MB leaves only a single factory app with no OTA.
 
+## Elecrow CrowPanel Advanced 5" ESP32-P4 (idf.py, target `esp32p4`)
+
+DHE04005D: ESP32-P4NRW32 (rev v1.3 on the test unit, 32 MB in-package PSRAM,
+16 MB flash), 5" 800x480 parallel-RGB IPS, GT911, and an ESP32-C6 as the ONLY
+radio (ESP-Hosted over SDIO). NOT the S3 "Advance 5.0" above -- different
+chip, different STC8 firmware, different everything. `board_crowpanel_p4_5.c`
+replaces `board.c`. Brought up 2026-12-11 on hardware; pins and timings are
+from Elecrow's own P4 sources (IDF lessons, Arduino `board_config.h`, factory
+firmware), not inferred.
+
+- **Not PlatformIO.** Plain ESP-IDF **v5.5.5+** (built and tested on v5.5.6;
+  current esp_lvgl_port needs a DPI callback field that only exists from
+  5.5.5). The esp32p4 target sets `BOARD_CROWPANEL_P4_5` itself
+  (`src/CMakeLists.txt`); the root `CMakeLists.txt` adds `src/` as a component
+  only for that target. Use the P4 defaults file, never `sdkconfig.defaults`
+  (it pins esp32s3):
+  `idf.py -B build-p4 -DSDKCONFIG=build-p4/sdkconfig -DSDKCONFIG_DEFAULTS=sdkconfig.defaults.crowpanel-p4-5 set-target esp32p4 build`
+  Flash with `idf.py -B build-p4 -p <port> flash`; the P4 bootloader sits at
+  0x2000, not 0x0. Bootloader has 0x320 B free on 5.5.6.
+- Tested component set (registry, 2026-12-13): esp_lvgl_port 2.9.3,
+  esp_lcd_touch_gt911 1.2.2, esp_lcd_touch 1.2.1, lvgl 9.6.0, mdns 1.15.1,
+  esp_hosted 2.12.12 and esp_wifi_remote 0.16.3 (both pinned with `==` for the
+  P4 only: the C6 runs Elecrow's factory slave firmware and nobody updates it).
+- Console is UART0 through a CH340K (USB-C). DTR/RTS auto-reset works.
+- STC8H1K28 at 0x2F with a REGISTER model: `0x18+n` GPIO out (0 TP_RST,
+  2 AUDIO_SD, 3 LCD_BL_POWER), `0x20+n` PWM (0 = backlight, 0..100, 0 = off).
+  Not the S3 Advance's 0x30 brightness byte. LCD_BL_POWER is never written:
+  its polarity is undocumented and Elecrow's code leaves it alone.
+- I2C 45/46. GT911 INT on GPIO42 (latched low through reset -> 0x5D); reset
+  goes through the STC8 AND GPIO36 (Elecrow names both). Lands at 0x5D.
+- RGB 18 MHz, 4/8/8 + 4/16/16, PCLK idle high: 820 x 516 -> ~42.5 Hz.
+  **No bounce buffers** (`BOARD_LCD_BOUNCE_LINES 0`): the P4's AXI-GDMA reads
+  the PSRAM framebuffer directly; bounce refills showed as intermittent
+  horizontal lines. RGB/GDMA ISRs are **not** IRAM-safe on this target:
+  esp_lvgl_port's RGB callbacks aren't IRAM-resident and the IRAM-safe path
+  aborts at panel init.
+- **Pre-scheduler RAM is ~140 KB.** The 384 KB L2MEM block joins the heap only
+  after the scheduler starts, and ESP-Hosted's constructor allocates from the
+  small pool first. SDIO queues 20/20 left too little for the idle/timer
+  stacks (boot assert in `vApplicationGetIdleTaskMemory`); 10/10 fits.
+- `SPIRAM_MALLOC_ALWAYSINTERNAL=0` like the S3. Elecrow's 16 KB threshold let
+  LVGL objects drain internal RAM to ~5 KB once the UI was up: sockets and
+  mDNS failed and the table showed "connection lost". Steady state now:
+  ~331 KB internal free.
+- TF card is SDMMC slot 0, 1-bit (CLK 43, CMD 44, D0 39). The C6 is on SDMMC
+  slot 1 (CLK 53, CMD 54, D0-D3 52-49, reset 20) -- same host, so the second
+  init logs "host already initialized" and skips; that's expected.
+- GitHub update check is compiled out (`OTA_NO_GITHUB` in `ota.c`) until
+  releases carry a P4 image. Push OTA (`POST /updatefw`) works.
+- Measured on hardware (2026-12-13): push OTA into ota_1 and back; rollback
+  (an image that aborts before `ota_mark_valid` reverts to the previous slot);
+  sleep/wake (black confirmed on glass before backlight on); boot with no TF
+  card (placeholders); card inserted after boot + Browse refresh remounts with
+  Wi-Fi up and the C6 link undisturbed.
+- UNMEASURED: drift/flicker at 18 MHz over long runs, the mic/speaker
+  (amp held off via AUDIO_SD), BLE over the C6, C6 firmware updates.
+- GPIO24/25 (mic PDM) are also the P4's USB-Serial-JTAG pins; the secondary
+  USJ console is on. Turn it off before using the mic.
+
 ## Hardware facts (verified against Waveshare wiki + demo, do not "fix")
 
 - 1024×600 RGB565 parallel panel, PCLK 21 MHz, porches H 145/170/30, V 23/12/2,

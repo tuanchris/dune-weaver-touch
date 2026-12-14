@@ -30,7 +30,9 @@ static const char *TAG = "sdcard";
 #endif
 
 static sdmmc_card_t *s_card;
+#if !defined(BOARD_SD_SDMMC)
 static bool s_bus_ready;
+#endif
 
 #if defined(BOARD_SD_SDMMC)
 // SDMMC host (CrowPanel Advanced 5" P4): slot 0 on the P4's IOMUX pins, 1-bit,
@@ -41,7 +43,6 @@ esp_err_t sdcard_mount(void)
     if (s_card != NULL) {
         return ESP_OK;
     }
-    (void)s_bus_ready;
 
     sdmmc_host_t host = SDMMC_HOST_DEFAULT();
     host.slot = SDMMC_HOST_SLOT_0;
